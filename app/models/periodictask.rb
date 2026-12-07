@@ -1078,17 +1078,18 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   end
 
   # Required custom fields of the subtask's tracker that it leaves blank, so
-  # the form refuses it instead of every run failing to create it.
+  # the form refuses it instead of every run failing to create it. Like
+  # Issue#validate_custom_field_values, only fields the author can edit count.
   def missing_subtask_custom_fields(row)
-    return [] unless project
+    tracker = Tracker.find_by(id: row['tracker_id'].presence || tracker_id)
+    return [] unless project && tracker
 
-    tracker = row['tracker_id'].presence || tracker_id
+    author = User.find_by(id: author_id) || User.current
+    issue = Issue.new(project: project, tracker: tracker, author: author,
+                      status: IssueStatus.find_by(id: row['status_id']) || tracker.default_status)
     values = row['custom_field_values'] || {}
-    project.all_issue_custom_fields.select do |field|
-      next false unless field.is_required? && field.tracker_ids.include?(tracker.to_i)
-
-      value = values.fetch(field.id.to_s, field.default_value)
-      Array(value).all?(&:blank?)
+    issue.editable_custom_field_values(author).map(&:custom_field).select do |field|
+      field.is_required? && Array(values.fetch(field.id.to_s, field.default_value)).all?(&:blank?)
     end
   end
 

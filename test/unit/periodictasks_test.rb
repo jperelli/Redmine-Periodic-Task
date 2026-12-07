@@ -1238,6 +1238,15 @@ class PeriodictasksTest < ActiveSupport::TestCase
     assert task.valid?, task.errors.full_messages.inspect
   end
 
+  def test_subtask_may_leave_blank_a_required_custom_field_its_author_cannot_edit
+    IssueCustomField.create!(name: 'Audit', field_format: 'string', is_required: true, is_for_all: true,
+                             trackers: [Tracker.find(2)], visible: false, role_ids: [2])
+    task = Periodictask.new(project: @project, tracker_id: 1, author_id: 2, subject: 'Parent',
+                            interval_number: 1, interval_units: 'month', next_run_date: 1.day.from_now,
+                            subtasks: [{ 'subject' => 'Child', 'tracker_id' => '2' }])
+    assert task.valid?, task.errors.full_messages.inspect
+  end
+
   def test_copy_from_issue_drops_a_closed_version_of_a_child
     issue = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Parent', status_id: 1)
     child = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Old', parent_issue_id: issue.id,
