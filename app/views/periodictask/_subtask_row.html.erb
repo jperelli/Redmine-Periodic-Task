@@ -80,7 +80,7 @@
       <% if Issue.use_field_for_done_ratio? %>
       <p class="periodictask-subtask-done-ratio">
         <%= label_tag field_id.call(:done_ratio), l(:field_done_ratio) %>
-        <%= select_tag "#{name}[done_ratio]", options_for_select((0..10).map { |r| ["#{r * 10} %", r * 10] }, row['done_ratio'].presence&.to_i),
+        <%= select_tag "#{name}[done_ratio]", options_for_select(((0..10).map { |r| r * 10 } | [row['done_ratio'].presence&.to_i].compact).sort.map { |r| ["#{r} %", r] }, row['done_ratio'].presence&.to_i),
                        :include_blank => periodictask_default_label('0 %'), :id => field_id.call(:done_ratio), :style => 'width: auto' %>
       </p>
       <% end %>

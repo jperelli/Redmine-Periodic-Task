@@ -535,7 +535,7 @@ class PeriodictaskControllerTest < ActionController::TestCase
   end
 
   def test_edit_renders_subtask_and_relation_rows
-    task = create_test_periodictask(subtasks: [{ 'subject' => 'Child', 'tracker_id' => '2' }],
+    task = create_test_periodictask(subtasks: [{ 'subject' => 'Child', 'tracker_id' => '2', 'done_ratio' => 25 }],
                                     relations: [{ 'relation_type' => 'blocks', 'issue_id' => '1' }])
     get :edit, params: { project_id: 'ecookbook', id: task.id }
     assert_response :success
@@ -549,6 +549,7 @@ class PeriodictaskControllerTest < ActionController::TestCase
       %w[is_private set_start_date].each do |key|
         assert_select 'input[type=checkbox][name=?]', "periodictask[subtasks][0][#{key}]"
       end
+      assert_select 'select[name=?] option[selected][value="25"]', 'periodictask[subtasks][0][done_ratio]'
       assert_select 'textarea[name=?]', 'periodictask[subtasks][0][description]'
       assert_select 'input[name=?]', 'periodictask[subtasks][0][watcher_user_ids][]'
       assert_select 'p.periodictask-subtask-custom-field[data-tracker-ids] [name=?]',
