@@ -1202,7 +1202,8 @@ class PeriodictasksTest < ActiveSupport::TestCase
 
   def test_subtasks_accepts_indexed_hash_and_drops_blank_rows
     filled = { 'subject' => ' Prepare ', 'tracker_id' => '2', 'assigned_to_id' => '', 'estimated_hours' => '1:30' }
-    blank = { 'subject' => '', 'tracker_id' => '', 'assigned_to_id' => '', 'estimated_hours' => '' }
+    blank = { 'subject' => '', 'tracker_id' => '', 'assigned_to_id' => '', 'estimated_hours' => '',
+              'custom_field_values' => { '1' => '' } }
     task = Periodictask.new(subtasks: { '0' => filled, '1' => blank })
 
     expected = { 'subject' => 'Prepare', 'tracker_id' => '2', 'estimated_hours' => 1.5 }
@@ -1217,8 +1218,34 @@ class PeriodictasksTest < ActiveSupport::TestCase
     task = Periodictask.new(subtasks: [row])
 
     expected = { 'subject' => 'Prepare', 'is_private' => true, 'watcher_user_ids' => [3], 'tag_list' => 'b, a',
-                 'custom_field_values' => { '1' => 'MySQL' } }
+                 'custom_field_values' => { '1' => 'MySQL', '2' => '' } }
     assert_equal [expected], task.subtasks
+  end
+
+  def test_subtask_without_its_required_custom_field_is_invalid
+    field = IssueCustomField.create!(name: 'Account', field_format: 'string', is_required: true, is_for_all: true,
+                                     trackers: [Tracker.find(2)])
+    task = Periodictask.new(project: @project, tracker_id: 1, author_id: 1, subject: 'Parent',
+                            interval_number: 1, interval_units: 'month', next_run_date: 1.day.from_now,
+                            subtasks: [{ 'subject' => 'Child', 'tracker_id' => '2' },
+                                       { 'subject' => 'Other tracker', 'tracker_id' => '1' }])
+    assert_not task.valid?
+    assert_includes task.errors.full_messages.join, '"Child": Account'
+    assert_not_includes task.errors.full_messages.join, 'Other tracker'
+
+    task.subtasks = [{ 'subject' => 'Child', 'tracker_id' => '2',
+                       'custom_field_values' => { field.id.to_s => 'Cash' } }]
+    assert task.valid?, task.errors.full_messages.inspect
+  end
+
+  def test_copy_from_issue_drops_a_closed_version_of_a_child
+    issue = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Parent', status_id: 1)
+    child = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Old', parent_issue_id: issue.id,
+                          status_id: 1, fixed_version_id: 3)
+    child.update_column(:fixed_version_id, Version.find_by!(project: @project, status: 'closed').id)
+
+    task = Periodictask.new(project: @project, author_id: 2).copy_from_issue(issue)
+    assert_nil task.subtasks.first['fixed_version_id']
   end
 
   def test_subtask_issue_fields_are_set_on_the_generated_child

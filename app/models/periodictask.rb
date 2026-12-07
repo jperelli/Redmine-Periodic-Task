@@ -69,7 +69,8 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   end
 
   # Casts a subtask row from the form or the API and drops its blank values,
-  # so only what differs from the defaults is stored.
+  # so only what differs from the defaults is stored. Blank custom fields are
+  # kept, so they do not get the field's default.
   def self.normalize_subtask(row)
     if (fields = row.delete('custom_fields'))
       row['custom_field_values'] ||= Array(fields).to_h { |f| f.to_h.stringify_keys.values_at('id', 'value') }
@@ -80,7 +81,8 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
     row['tag_list'] = normalize_tag_names(row['tag_list']).join(', ') if row.key?('tag_list')
     SUBTASK_LIST_KEYS.each { |key| row[key] = normalize_user_ids(row[key]) if row.key?(key) }
     row['custom_field_values'] = normalize_custom_field_values(row['custom_field_values'])
-    row.reject { |_, v| v.blank? }
+    row = row.reject { |k, v| k == 'custom_field_values' ? v.empty? : v.blank? }
+    row.except('custom_field_values').empty? ? {} : row
   end
 
   def self.normalize_custom_field_values(value)
@@ -89,7 +91,7 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
 
     value.to_h.each_with_object({}) do |(id, v), values|
       v = v.is_a?(Array) ? v.map { |x| x.to_s.strip }.reject(&:blank?) : v.to_s.strip
-      values[id.to_s] = v if v.present?
+      values[id.to_s] = v
     end
   end
 
@@ -486,7 +488,7 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
     self.parent_id = issue.parent_id
     self.estimated_hours = issue.estimated_hours
     self.done_ratio = issue.done_ratio if issue.done_ratio.to_i.positive?
-    self.custom_field_values = issue.custom_field_values.to_h { |v| [v.custom_field_id.to_s, v.value] }
+    self.custom_field_values = issue.visible_custom_field_values.to_h { |v| [v.custom_field_id.to_s, v.value] }
     self.watcher_user_ids = issue.watcher_user_ids
     self.tag_list = issue.tag_list if self.class.tags_plugin_installed?
     self.checklists_template_id = self.class.checklist_template_matching(issue)&.id
@@ -503,6 +505,8 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   def self.subtasks_from_issue(issue)
     issue.children.visible.where(is_private: false, project_id: issue.project_id).reorder(:id).map do |child|
       task = new(project: child.project).copy_from_issue(child, nested: false)
+      # New issues cannot target a closed or locked version.
+      task.fixed_version_id = nil unless child.fixed_version&.open?
       task.attributes.slice(*SUBTASK_KEYS)
     end
   end
@@ -1060,12 +1064,31 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   def validate_subtasks_and_relations
     subtasks.each do |row|
       errors.add(:base, l(:error_subtask_subject_blank)) if row['subject'].blank?
+      missing_subtask_custom_fields(row).each do |field|
+        errors.add(:base, "#{l(:label_subtask)} \"#{row['subject']}\": " \
+                          "#{field.name} #{l('activerecord.errors.messages.blank')}")
+      end
     end
     relations.each do |row|
       errors.add(:base, l(:error_relation_type_invalid)) unless IssueRelation::TYPES.key?(row['relation_type'].to_s)
       next if self.class.previous_issue_relation?(row)
 
       errors.add(:base, l(:error_relation_issue_invalid)) unless row['issue_id'].to_s =~ /\A\d+\z/
+    end
+  end
+
+  # Required custom fields of the subtask's tracker that it leaves blank, so
+  # the form refuses it instead of every run failing to create it.
+  def missing_subtask_custom_fields(row)
+    return [] unless project
+
+    tracker = row['tracker_id'].presence || tracker_id
+    values = row['custom_field_values'] || {}
+    project.all_issue_custom_fields.select do |field|
+      next false unless field.is_required? && field.tracker_ids.include?(tracker.to_i)
+
+      value = values.fetch(field.id.to_s, field.default_value)
+      Array(value).all?(&:blank?)
     end
   end
 
