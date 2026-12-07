@@ -596,13 +596,16 @@ module PeriodictaskHelper
     issue = Issue.new(project: @project)
     IssueCustomField.where(id: values.keys).sorted.map do |field|
       value = values[field.id.to_s]
-      # Not show_value: it hides values of issues the user cannot see, and this
-      # placeholder issue has no author or assignee.
-      shown = value.present? &&
-              field.format.formatted_custom_value(self, CustomFieldValue.new(custom_field: field, customized: issue,
-                                                                             value: value), true)
-      [field.name, shown]
+      [field.name, value.present? && periodictask_custom_value(field, issue, value)]
     end
+  end
+
+  # show_value without its visibility check: it hides values of issues the
+  # user cannot see, and +issue+ is a placeholder with no author or assignee.
+  def periodictask_custom_value(field, issue, value)
+    custom_value = CustomFieldValue.new(custom_field: field, customized: issue, value: value)
+    formatted = field.format.formatted_custom_value(self, custom_value, true)
+    formatted.nil? || formatted.is_a?(String) ? formatted : format_object(formatted)
   end
 
   def users_for_new_periodictask_watchers(periodictask)

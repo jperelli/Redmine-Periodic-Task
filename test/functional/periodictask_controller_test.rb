@@ -570,6 +570,19 @@ class PeriodictaskControllerTest < ActionController::TestCase
     assert_select '.periodictask-relations li', text: /#{I18n.t(:label_blocks)}.*#1/m
   end
 
+  def test_show_formats_subtask_custom_field_values
+    flag = IssueCustomField.create!(name: 'Billable', field_format: 'bool', is_for_all: true, trackers: Tracker.all)
+    list = IssueCustomField.create!(name: 'Areas', field_format: 'list', possible_values: %w[Ops Dev], multiple: true,
+                                    is_for_all: true, trackers: Tracker.all)
+    task = create_test_periodictask(subtasks: [{ 'subject' => 'Child',
+                                                 'custom_field_values' => { flag.id.to_s => '0',
+                                                                            list.id.to_s => %w[Ops Dev] } }])
+    get :show, params: { project_id: 'ecookbook', id: task.id }
+    assert_response :success
+    assert_select '.periodictask-subtask', text: /Billable.*#{I18n.t(:general_text_No)}/m
+    assert_select '.periodictask-subtask', text: /Areas.*Dev, Ops/m
+  end
+
   def test_relation_to_previous_issue_round_trips_through_the_form
     post :create, params: {
       project_id: 'ecookbook',
