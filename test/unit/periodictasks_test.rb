@@ -1476,6 +1476,10 @@ class PeriodictasksTest < ActiveSupport::TestCase
                   assigned_to_id: 3, estimated_hours: 2, parent_issue_id: issue.id, status_id: 1, priority_id: 4)
     Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Report', parent_issue_id: issue.id,
                   status_id: 1, priority_id: 4)
+    Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Secret', parent_issue_id: issue.id,
+                  is_private: true, status_id: 1, priority_id: 4)
+    Issue.create!(project_id: 3, tracker_id: 1, author_id: 2, subject: 'Elsewhere', parent_issue_id: issue.id,
+                  status_id: 1, priority_id: 4)
     blocker = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Blocker',
                             status_id: 1, priority_id: 4)
     related = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Related',

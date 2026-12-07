@@ -460,9 +460,11 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
     self
   end
 
-  # The child issues of +issue+ as subtask templates.
+  # The child issues of +issue+ as subtask templates. Subtasks are created
+  # public and in the task's project, so private children and children in
+  # other projects are left out.
   def self.subtasks_from_issue(issue)
-    issue.children.visible.reorder(:id).map do |child|
+    issue.children.visible.where(is_private: false, project_id: issue.project_id).reorder(:id).map do |child|
       { 'tracker_id' => child.tracker_id, 'subject' => child.subject, 'description' => child.description,
         'assigned_to_id' => child.assigned_to_id, 'estimated_hours' => child.estimated_hours }
     end
