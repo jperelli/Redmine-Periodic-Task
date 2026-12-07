@@ -26,7 +26,7 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   attribute :month_weeks, :json, default: []
   attribute :rotation_ids, :json, default: []
 
-  SUBTASK_KEYS = %w[tracker_id subject assigned_to_id estimated_hours].freeze
+  SUBTASK_KEYS = %w[tracker_id subject description assigned_to_id estimated_hours].freeze
   RELATION_KEYS = %w[relation_type issue_id delay].freeze
   # Stored in a relation's issue_id instead of a number: the target is the
   # issue this task generated on its previous run.
@@ -455,7 +455,30 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
     self.watcher_user_ids = issue.watcher_user_ids
     self.tag_list = issue.tag_list if self.class.tags_plugin_installed?
     self.checklists_template_id = self.class.checklist_template_matching(issue)&.id
+    self.subtasks = self.class.subtasks_from_issue(issue)
+    self.relations = self.class.relations_from_issue(issue)
     self
+  end
+
+  # The child issues of +issue+ as subtask templates.
+  def self.subtasks_from_issue(issue)
+    issue.children.visible.reorder(:id).map do |child|
+      { 'tracker_id' => child.tracker_id, 'subject' => child.subject, 'description' => child.description,
+        'assigned_to_id' => child.assigned_to_id, 'estimated_hours' => child.estimated_hours }
+    end
+  end
+
+  # The relations of +issue+ to visible issues, seen from +issue+ (a
+  # `blocked by #5` stays `blocked by #5`). copied_to/copied_from describe
+  # the source issue only and are left out.
+  def self.relations_from_issue(issue)
+    issue.relations.filter_map do |relation|
+      type = relation.relation_type_for(issue)
+      other = relation.other_issue(issue)
+      next if %w[copied_to copied_from].include?(type) || !other&.visible?
+
+      { 'relation_type' => type, 'issue_id' => other.id.to_s, 'delay' => relation.delay }
+    end
   end
 
   # The checklist template whose items are exactly the checklist of +issue+,
@@ -546,6 +569,7 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
                         author_id: issue.author_id,
                         assigned_to_id: template['assigned_to_id'].presence || issue.assigned_to_id,
                         subject: parse_macro(template['subject'].to_s.dup, now, issue),
+                        description: parse_macro(template['description'].to_s.dup, now, issue).presence,
                         estimated_hours: template['estimated_hours'].presence)
       child.parent_issue_id = issue.id
       if child.save

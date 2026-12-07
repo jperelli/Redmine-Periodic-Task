@@ -1244,7 +1244,8 @@ class PeriodictasksTest < ActiveSupport::TestCase
       interval_units: 'month',
       next_run_date: 1.day.ago,
       subtasks: [
-        { 'subject' => 'Step one **YEAR**', 'tracker_id' => '2', 'assigned_to_id' => '3', 'estimated_hours' => '2' },
+        { 'subject' => 'Step one **YEAR**', 'description' => 'Due **MONTH**', 'tracker_id' => '2',
+          'assigned_to_id' => '3', 'estimated_hours' => '2' },
         { 'subject' => 'Step two' }
       ],
       relations: [{ 'relation_type' => 'blocks', 'issue_id' => related.id.to_s }]
@@ -1260,6 +1261,7 @@ class PeriodictasksTest < ActiveSupport::TestCase
     assert_equal [2, 1], children.map(&:tracker_id)
     assert_equal [3, 2], children.map(&:assigned_to_id)
     assert_equal 2.0, children.first.estimated_hours
+    assert_equal(["Due #{Time.current.strftime('%m')}", ''], children.map { |c| c.description.to_s })
     assert_equal 3, task.created_issues.count
 
     relation = parent.relations_from.first
@@ -1464,6 +1466,40 @@ class PeriodictasksTest < ActiveSupport::TestCase
     assert_nil task.id
     assert task.save
     assert_equal 'production', task.generate_issue.custom_field_value(field)
+  end
+
+  def test_copy_from_issue_takes_its_subtasks_and_relations
+    User.current = User.find(1)
+    issue = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Monthly close',
+                          status_id: 1, priority_id: 4)
+    Issue.create!(project: @project, tracker_id: 2, author_id: 2, subject: 'Reconcile', description: 'Bank and cash',
+                  assigned_to_id: 3, estimated_hours: 2, parent_issue_id: issue.id, status_id: 1, priority_id: 4)
+    Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Report', parent_issue_id: issue.id,
+                  status_id: 1, priority_id: 4)
+    blocker = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Blocker',
+                            status_id: 1, priority_id: 4)
+    related = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Related',
+                            status_id: 1, priority_id: 4)
+    original = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Original',
+                             status_id: 1, priority_id: 4)
+    IssueRelation.create!(issue_from: blocker, issue_to: issue, relation_type: 'blocks')
+    IssueRelation.create!(issue_from: issue, issue_to: related, relation_type: 'relates')
+    IssueRelation.create!(issue_from: original, issue_to: issue, relation_type: 'copied_to')
+
+    task = Periodictask.new(project: @project, author_id: 2).copy_from_issue(issue)
+
+    assert_equal [
+      { 'tracker_id' => 2, 'subject' => 'Reconcile', 'description' => 'Bank and cash', 'assigned_to_id' => 3,
+        'estimated_hours' => 2.0 },
+      { 'tracker_id' => 1, 'subject' => 'Report', 'description' => nil, 'assigned_to_id' => nil,
+        'estimated_hours' => nil }
+    ], task.subtasks
+    assert_equal([{ 'relation_type' => 'blocked', 'issue_id' => blocker.id.to_s, 'delay' => nil },
+                  { 'relation_type' => 'relates', 'issue_id' => related.id.to_s, 'delay' => nil }],
+                 task.relations.sort_by { |r| r['issue_id'].to_i })
+    assert task.save
+  ensure
+    User.current = nil
   end
 
   def test_copy_from_issue_leaves_a_zero_done_ratio_at_the_default

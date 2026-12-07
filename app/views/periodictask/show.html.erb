@@ -175,7 +175,10 @@
           <% @periodictask.subtasks.each do |row| %>
             <tr class="<%= cycle('odd', 'even') %>">
               <td><%= row['tracker_id'].present? ? Tracker.find_by(id: row['tracker_id'])&.name : periodictask_default_label(@periodictask.tracker&.name) %></td>
-              <td><%= row['subject'] %></td>
+              <td class="subject">
+                <%= row['subject'] %>
+                <% if row['description'].present? %><div class="wiki"><%= textilizable row['description'] %></div><% end %>
+              </td>
               <td><% assignee = row['assigned_to_id'].present? && Principal.find_by(id: row['assigned_to_id']) %><%= assignee ? link_to_principal(assignee) : '-' %></td>
               <td><%= row['estimated_hours'].present? ? "#{format_hours(row['estimated_hours'].to_f)} #{l(:label_estimated_hours_after)}" : '-' %></td>
             </tr>

@@ -8,6 +8,8 @@
   </td>
   <td class="subject">
     <%= text_field_tag "#{name}[subject]", row['subject'], :title => l(:subject_variables), :style => 'width: 99%' %>
+    <%= text_area_tag "#{name}[description]", row['description'], :rows => 2, :placeholder => l(:field_description),
+                      :title => l(:subject_variables), :class => 'periodictask-subtask-description', :style => 'width: 99%' %>
   </td>
   <td class="assigned_to">
     <%= select_tag "#{name}[assigned_to_id]",

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- Subtasks have a description, with the same variables as the subject; it is shown on the task page and in the REST API ([#194](https://github.com/jperelli/Redmine-Periodic-Task/issues/194)) (@jperelli)
+- *Create periodic task from this issue* also copies the child issues of the issue as subtasks (tracker, subject, description, assignee, estimated hours) and its relations to other issues, except *copied to/from* ([#194](https://github.com/jperelli/Redmine-Periodic-Task/issues/194)) (@jperelli)
+
 ## v7.2.2 - 2026-10-07
 
 ### Features
