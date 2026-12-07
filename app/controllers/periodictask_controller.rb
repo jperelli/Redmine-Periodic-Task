@@ -386,7 +386,7 @@ class PeriodictaskController < ApplicationController
       { custom_fields: [:id, :value, { value: [] }] },
       { watcher_user_ids: [] },
       { rotation_ids: [] },
-      { subtasks: Periodictask::SUBTASK_KEYS },
+      { subtasks: Periodictask::SUBTASK_FORM_KEYS },
       { relations: Periodictask::RELATION_FORM_KEYS }
     )
   end

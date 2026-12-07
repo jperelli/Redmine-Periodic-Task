@@ -31,7 +31,7 @@ module PeriodictaskHelper
       api.rotation_next(id: next_user.id, name: next_user.name)
     end
     api.array(:subtasks) do
-      task.subtasks.each { |row| api.subtask(row.slice(*Periodictask::SUBTASK_KEYS)) }
+      task.subtasks.each { |row| render_api_periodictask_subtask(api, row) }
     end
     api.array(:relations) do
       task.relations.each { |row| api.relation(row.slice(*Periodictask::RELATION_KEYS)) }
@@ -519,6 +519,85 @@ module PeriodictaskHelper
   # Initial set of users shown as checkboxes in the watchers picker:
   # the already-selected watchers plus the project's assignable watchers
   # (only when the list is short enough), mirroring Redmine's issue form.
+  # Scalars as attributes (XML) / keys (JSON), as before lists were stored.
+  def render_api_periodictask_subtask(api, row)
+    api.subtask(row.slice(*Periodictask::SUBTASK_SCALAR_KEYS)) do
+      Periodictask::SUBTASK_LIST_KEYS.each do |key|
+        api.array(key) { Array(row[key]).each { |id| api.id id } } if row[key].present?
+      end
+      next if row['custom_field_values'].blank?
+
+      fields = CustomField.where(id: row['custom_field_values'].keys).index_by(&:id)
+      api.array(:custom_fields) do
+        row['custom_field_values'].each do |id, value|
+          api.custom_field(id: id.to_i, name: fields[id.to_i]&.name) do
+            value.is_a?(Array) ? api.array(:value) { value.each { |v| api.value v } } : api.value(value)
+          end
+        end
+      end
+    end
+  end
+
+  # Issue custom fields of the project as inputs of subtask +index+, each
+  # tagged with the trackers it applies to so the form can hide the others.
+  def periodictask_subtask_custom_fields(index, row)
+    prefix = "periodictask[subtasks][#{index}]"
+    id = "periodictask_subtasks_#{index}_custom_field_values"
+    issue = Issue.new(project: @project)
+    values = row['custom_field_values'] || {}
+    safe_join(@project.all_issue_custom_fields.map do |field|
+      value = CustomFieldValue.new(custom_field: field, customized: issue,
+                                   value: values.fetch(field.id.to_s, field.default_value))
+      # Brackets of the field name are not valid in the input id.
+      html = custom_field_tag_with_label(prefix, value).to_str.gsub("#{prefix}_custom_field_values_", "#{id}_")
+      content_tag(:p, html.html_safe, class: 'periodictask-subtask-custom-field',
+                                      data: { tracker_ids: field.tracker_ids.join(' ') })
+    end)
+  end
+
+  # Members that can watch a subtask, plus the ones already picked.
+  def periodictask_subtask_watcher_checkboxes(index, row)
+    ids = Array(row['watcher_user_ids'])
+    users = (@project.principals.assignable_watchers.to_a + User.where(id: ids).to_a).uniq.sort
+    safe_join(users.map do |user|
+      content_tag(:label, check_box_tag("periodictask[subtasks][#{index}][watcher_user_ids][]", user.id,
+                                        ids.include?(user.id), id: nil) + " #{user}",
+                  class: 'floating')
+    end)
+  end
+
+  # Label/value pairs of the fields a subtask sets, for the task page.
+  def periodictask_subtask_attributes(row)
+    estimated = row['estimated_hours'].presence &&
+                "#{format_hours(row['estimated_hours'].to_f)} #{l(:label_estimated_hours_after)}"
+    units = Periodictask.interval_units_options.to_h(&:reverse)
+    due = row['due_date_number'].presence && "#{row['due_date_number']} #{units[row['due_date_units'] || 'day']}"
+    watchers = User.where(id: row['watcher_user_ids']).sorted.map { |u| link_to_principal(u) }
+    files = @periodictask.attachments.where(id: row['attachment_ids']).map { |a| link_to_attachment(a) }
+    [
+      [l(:field_is_private), row['is_private'] && l(:general_text_Yes)],
+      [l(:field_status), IssueStatus.find_by(id: row['status_id'])&.name],
+      [l(:label_priority), IssuePriority.find_by(id: row['priority_id'])&.name],
+      [l(:field_assigned_to), (user = Principal.find_by(id: row['assigned_to_id'])) && link_to_principal(user)],
+      [l(:field_category), IssueCategory.find_by(id: row['issue_category_id'])&.name],
+      [l(:field_fixed_version), (version = Version.find_by(id: row['fixed_version_id'])) && link_to_version(version)],
+      [l(:label_set_start_date), row['set_start_date'] && l(:general_text_Yes)],
+      [l(:label_due_date), due],
+      [l(:label_estimated_hours), estimated],
+      [l(:field_done_ratio), row['done_ratio'].presence && "#{row['done_ratio']} %"],
+      [l(:label_watchers), watchers.any? && safe_join(watchers, ', ')],
+      [l(:label_tags), row['tag_list']],
+      [l(:label_attachment_plural), files.any? && safe_join(files, ', ')]
+    ] + periodictask_subtask_custom_field_attributes(row)
+  end
+
+  def periodictask_subtask_custom_field_attributes(row)
+    values = row['custom_field_values'] || {}
+    IssueCustomField.where(id: values.keys).sorted.map do |field|
+      [field.name, Array(values[field.id.to_s]).join(', ')]
+    end
+  end
+
   def users_for_new_periodictask_watchers(periodictask)
     users = User.where(id: periodictask.watcher_user_ids, status: User::STATUS_ACTIVE).to_a
     assignable_watchers = periodictask.project.principals.assignable_watchers.limit(21)

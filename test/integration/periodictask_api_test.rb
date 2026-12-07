@@ -113,7 +113,8 @@ class PeriodictaskApiTest < Redmine::ApiTest::Base
       issue_category_id: 1, fixed_version_id: 2, priority_id: 6, status_id: 2,
       watcher_user_ids: [3], rotation_ids: [3, 2], custom_field_values: { '1' => 'MySQL' },
       subtasks: [{ 'tracker_id' => '2', 'subject' => 'Sub', 'description' => 'Do it', 'assigned_to_id' => '3',
-                   'estimated_hours' => '2' }],
+                   'estimated_hours' => '2', 'watcher_user_ids' => ['2'],
+                   'custom_field_values' => { '2' => 'Find me' } }],
       relations: [{ 'relation_type' => 'follows', 'issue_id' => '1', 'delay' => '2' }],
       last_error: 'boom', is_active: true, if_previous_open: 'skip',
       end_date: Time.utc(2031, 1, 1, 9), max_occurrences: 5
@@ -147,7 +148,8 @@ class PeriodictaskApiTest < Redmine::ApiTest::Base
     assert_equal({ 'id' => 3, 'name' => 'Dave Lopper' }, t['rotation_next'])
     assert_equal [{ 'id' => 1, 'name' => 'Database', 'value' => 'MySQL' }], t['custom_fields']
     assert_equal [{ 'tracker_id' => '2', 'subject' => 'Sub', 'description' => 'Do it', 'assigned_to_id' => '3',
-                    'estimated_hours' => 2.0 }],
+                    'estimated_hours' => 2.0, 'watcher_user_ids' => [2],
+                    'custom_fields' => [{ 'id' => 2, 'name' => 'Searchable field', 'value' => 'Find me' }] }],
                  t['subtasks']
     assert_equal [{ 'relation_type' => 'follows', 'issue_id' => '1', 'delay' => '2' }], t['relations']
     assert_equal 'boom', t['last_error']

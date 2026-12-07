@@ -77,6 +77,8 @@ it:
   label_periodictask_journal_delete: Task periodico eliminato
   label_periodictask_journal_run: Task periodico eseguito
   label_subtasks_info: "Sotto-segnalazioni create sotto ogni segnalazione generata. Gli oggetti accettano le stesse variabili dell'oggetto della segnalazione."
+  label_subtask: "Sottoattività"
+  label_subtask_attachments_info: "File dell'attività allegati anche a questa sottoattività. I file caricati ora si possono scegliere dopo aver salvato l'attività."
   label_relations_info: "Relazioni create da ogni segnalazione generata verso segnalazioni esistenti o verso la segnalazione generata nell'esecuzione precedente."
   label_relation_previous_issue: "Segnalazione generata in precedenza"
   error_subtask_subject_blank: "L'oggetto della sotto-segnalazione non può essere vuoto"

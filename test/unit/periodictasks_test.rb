@@ -1205,8 +1205,53 @@ class PeriodictasksTest < ActiveSupport::TestCase
     blank = { 'subject' => '', 'tracker_id' => '', 'assigned_to_id' => '', 'estimated_hours' => '' }
     task = Periodictask.new(subtasks: { '0' => filled, '1' => blank })
 
-    expected = { 'subject' => 'Prepare', 'tracker_id' => '2', 'assigned_to_id' => nil, 'estimated_hours' => 1.5 }
+    expected = { 'subject' => 'Prepare', 'tracker_id' => '2', 'estimated_hours' => 1.5 }
     assert_equal [expected], task.subtasks
+  end
+
+  def test_subtasks_casts_issue_fields_and_keeps_only_what_is_set
+    row = { 'subject' => 'Prepare', 'is_private' => '1', 'set_start_date' => '0', 'due_date_number' => '',
+            'due_date_units' => 'week', 'watcher_user_ids' => ['', '3', '3'], 'attachment_ids' => [''],
+            'tag_list' => 'b, a,, b',
+            'custom_fields' => [{ 'id' => 1, 'value' => ' MySQL ' }, { 'id' => 2, 'value' => '' }] }
+    task = Periodictask.new(subtasks: [row])
+
+    expected = { 'subject' => 'Prepare', 'is_private' => true, 'watcher_user_ids' => [3], 'tag_list' => 'b, a',
+                 'custom_field_values' => { '1' => 'MySQL' } }
+    assert_equal [expected], task.subtasks
+  end
+
+  def test_subtask_issue_fields_are_set_on_the_generated_child
+    User.current = User.find(1)
+    set_fixtures_attachments_directory
+    field = IssueCustomField.create!(name: 'Checklist owner', field_format: 'string', is_required: true,
+                                     is_for_all: true, trackers: [Tracker.find(2)])
+    task = Periodictask.create!(project: @project, tracker_id: 1, author_id: 1, subject: 'Parent',
+                                interval_number: 1, interval_units: 'month', next_run_date: 1.day.ago)
+    attachment = Attachment.find(4).copy(container: task)
+    attachment.save!
+    task.update!(subtasks: [{
+                   'subject' => 'Child', 'tracker_id' => '2', 'is_private' => '1', 'status_id' => '2',
+                   'priority_id' => '6', 'assigned_to_id' => '3', 'issue_category_id' => '1',
+                   'fixed_version_id' => '3', 'set_start_date' => '1', 'due_date_number' => '3',
+                   'due_date_units' => 'day', 'estimated_hours' => '1:30', 'watcher_user_ids' => ['2'],
+                   'attachment_ids' => [attachment.id.to_s], 'custom_field_values' => { field.id.to_s => 'Ops' }
+                 }])
+
+    assert_difference('Issue.count', 2) { ScheduledTasksChecker.checktasks! }
+
+    child = Issue.find_by(subject: 'Child')
+    assert_equal [2, true, 2, 6, 3, 1, 3],
+                 [child.tracker_id, child.is_private, child.status_id, child.priority_id,
+                  child.assigned_to_id, child.category_id, child.fixed_version_id]
+    assert_equal [Date.current, Date.current + 3], [child.start_date, child.due_date]
+    assert_in_delta 1.5, child.estimated_hours
+    assert_equal [2], child.watcher_user_ids
+    assert_equal ['source.rb'], child.attachments.map(&:filename)
+    assert_equal 'Ops', child.custom_field_value(field)
+    assert_nil task.reload.last_error
+  ensure
+    User.current = nil
   end
 
   def test_relations_drops_rows_without_issue
@@ -1470,10 +1515,17 @@ class PeriodictasksTest < ActiveSupport::TestCase
 
   def test_copy_from_issue_takes_its_subtasks_and_relations
     User.current = User.find(1)
+    field = IssueCustomField.create!(name: 'Account', field_format: 'string', is_required: true, is_for_all: true,
+                                     trackers: [Tracker.find(2)])
     issue = Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Monthly close',
                           status_id: 1, priority_id: 4)
-    Issue.create!(project: @project, tracker_id: 2, author_id: 2, subject: 'Reconcile', description: 'Bank and cash',
-                  assigned_to_id: 3, estimated_hours: 2, parent_issue_id: issue.id, status_id: 1, priority_id: 4)
+    child = Issue.new(project: @project, tracker_id: 2, author_id: 2, subject: 'Reconcile',
+                      description: 'Bank and cash', assigned_to_id: 3, estimated_hours: 2,
+                      parent_issue_id: issue.id, status_id: 2, priority_id: 6,
+                      category_id: 1, fixed_version_id: 3, done_ratio: 30)
+    child.custom_field_values = { field.id.to_s => 'Cash' }
+    child.save!
+    child.add_watcher(User.find(2))
     Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Report', parent_issue_id: issue.id,
                   status_id: 1, priority_id: 4)
     Issue.create!(project: @project, tracker_id: 1, author_id: 2, subject: 'Secret', parent_issue_id: issue.id,
@@ -1492,12 +1544,13 @@ class PeriodictasksTest < ActiveSupport::TestCase
 
     task = Periodictask.new(project: @project, author_id: 2).copy_from_issue(issue)
 
-    assert_equal [
-      { 'tracker_id' => 2, 'subject' => 'Reconcile', 'description' => 'Bank and cash', 'assigned_to_id' => 3,
-        'estimated_hours' => 2.0 },
-      { 'tracker_id' => 1, 'subject' => 'Report', 'description' => nil, 'assigned_to_id' => nil,
-        'estimated_hours' => nil }
-    ], task.subtasks
+    assert_equal([
+                   { 'tracker_id' => 2, 'subject' => 'Reconcile', 'description' => 'Bank and cash', 'priority_id' => 6,
+                     'assigned_to_id' => 3, 'issue_category_id' => 1, 'fixed_version_id' => 3, 'estimated_hours' => 2.0,
+                     'done_ratio' => 30, 'watcher_user_ids' => [2] },
+                   { 'tracker_id' => 1, 'subject' => 'Report', 'priority_id' => 4 }
+                 ], task.subtasks.map { |row| row.except('custom_field_values') })
+    assert_equal 'Cash', task.subtasks.first['custom_field_values'][field.id.to_s]
     assert_equal([{ 'relation_type' => 'blocked', 'issue_id' => blocker.id.to_s, 'delay' => nil },
                   { 'relation_type' => 'relates', 'issue_id' => related.id.to_s, 'delay' => nil }],
                  task.relations.sort_by { |r| r['issue_id'].to_i })

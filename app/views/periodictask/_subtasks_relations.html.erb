@@ -6,22 +6,11 @@
     <label><span class="field-description" title="<%= l(:label_subtasks_info) %>"><%= l(:label_subtask_plural) %></span></label>
     <%= link_to periodictask_sprite_icon('add', l(:button_add)), '#', :class => 'icon icon-add periodictask-add-row' %>
   </p>
-  <table class="list periodictask-subtasks" style="<%= 'display: none;' if subtasks.empty? %>">
-    <thead>
-      <tr>
-        <th><%= l(:label_tracker) %></th>
-        <th><%= l(:label_subject) %></th>
-        <th><%= l(:field_assigned_to) %></th>
-        <th><%= l(:label_estimated_hours) %></th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <% subtasks.each_with_index do |row, i| %>
-        <%= render :partial => 'subtask_row', :locals => { :index => i, :row => row } %>
-      <% end %>
-    </tbody>
-  </table>
+  <div class="periodictask-row-list periodictask-subtask-list">
+    <% subtasks.each_with_index do |row, i| %>
+      <%= render :partial => 'subtask_row', :locals => { :index => i, :row => row } %>
+    <% end %>
+  </div>
 </div>
 
 <div id="periodictask_relations" class="periodictask-rows">
@@ -38,7 +27,7 @@
         <th></th>
       </tr>
     </thead>
-    <tbody>
+    <tbody class="periodictask-row-list">
       <% relations.each_with_index do |row, i| %>
         <%= render :partial => 'relation_row', :locals => { :index => i, :row => row } %>
       <% end %>
@@ -85,18 +74,44 @@
       var $container = $(this).closest('.periodictask-rows');
       var id = $container.attr('id');
       var $row = $(templates[id].replace(/__INDEX__/g, counters[id]++));
-      $container.find('table').show().find('tbody').append($row);
-      if (id === 'periodictask_relations') { setupRelationRow($row); }
+      $container.find('table').show();
+      $container.find('.periodictask-row-list').append($row);
+      if (id === 'periodictask_relations') { setupRelationRow($row); } else { setupSubtask($row); }
       $row.find('input[type=text]').first().focus();
     });
 
     $('.periodictask-rows').on('click', '.periodictask-remove-row', function(e) {
       e.preventDefault();
       var $table = $(this).closest('table');
-      $(this).closest('tr').remove();
-      if ($table.find('tbody tr').length === 0) { $table.hide(); }
+      $(this).closest('.periodictask-row').remove();
+      if ($table.length && $table.find('tbody tr').length === 0) { $table.hide(); }
     });
 
     $('#periodictask_relations tbody tr').each(function() { setupRelationRow(this); });
+
+    // A subtask without a tracker of its own uses the task's: show the
+    // custom fields and % Done of the tracker it will be created with.
+    function subtaskTracker($subtask) {
+      var $select = $subtask.find('.periodictask-subtask-tracker');
+      return $select.val() ? $select.find('option:selected') : $('#periodictask_tracker_id option:selected');
+    }
+    function toggleSubtaskFields($subtask) {
+      var $tracker = subtaskTracker($subtask);
+      var trackerId = $tracker.val();
+      $subtask.find('.periodictask-subtask-custom-field').each(function() {
+        var ids = String($(this).data('tracker-ids') || '').split(' ');
+        $(this).toggle(ids.indexOf(trackerId) !== -1);
+      });
+      $subtask.find('.periodictask-subtask-done-ratio').toggle($tracker.attr('data-done-ratio-enabled') === 'true');
+    }
+    function setupSubtask(subtask) {
+      var $subtask = $(subtask);
+      $subtask.find('.periodictask-subtask-tracker').on('change', function() { toggleSubtaskFields($subtask); });
+      toggleSubtaskFields($subtask);
+    }
+    $('#periodictask_subtasks .periodictask-subtask').each(function() { setupSubtask(this); });
+    $('#periodictask_tracker_id').on('change', function() {
+      $('#periodictask_subtasks .periodictask-subtask').each(function() { toggleSubtaskFields($(this)); });
+    });
   });
 <% end %>

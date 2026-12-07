@@ -77,6 +77,8 @@ tr:
   label_periodictask_journal_delete: Periyodik iş silindi
   label_periodictask_journal_run: Periyodik iş çalıştırıldı
   label_subtasks_info: "Oluşturulan her işin altında oluşturulan alt işler. Konular, iş konusuyla aynı değişkenleri kabul eder."
+  label_subtask: "Alt görev"
+  label_subtask_attachments_info: "Bu alt göreve de eklenen görev dosyaları. Şimdi yüklenen dosyalar görev kaydedildikten sonra seçilebilir."
   label_relations_info: "Oluşturulan her işten mevcut işlere veya önceki çalıştırmada oluşturulan işe oluşturulan ilişkiler."
   label_relation_previous_issue: "Önceki oluşturulan iş"
   error_subtask_subject_blank: "Alt iş konusu boş olamaz"

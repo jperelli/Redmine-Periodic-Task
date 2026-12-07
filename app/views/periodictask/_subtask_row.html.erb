@@ -1,26 +1,123 @@
 <% name = "periodictask[subtasks][#{index}]" %>
-<tr class="periodictask-subtask-row">
-  <td class="tracker">
-    <%= select_tag "#{name}[tracker_id]",
-                   options_for_select(@project.trackers.map { |t| [t.name, t.id] }, row['tracker_id'].presence&.to_i),
-                   :include_blank => periodictask_default_label(nil),
-                   :style => 'width: auto' %>
-  </td>
-  <td class="subject">
-    <%= text_field_tag "#{name}[subject]", row['subject'], :title => l(:subject_variables), :style => 'width: 99%' %>
-    <%= text_area_tag "#{name}[description]", row['description'], :rows => 2, :placeholder => l(:field_description),
-                      :title => l(:subject_variables), :class => 'periodictask-subtask-description', :style => 'width: 99%' %>
-  </td>
-  <td class="assigned_to">
-    <%= select_tag "#{name}[assigned_to_id]",
-                   principals_options_for_select(@assignables, @assignables.find { |a| a.id == row['assigned_to_id'].presence&.to_i }),
-                   :include_blank => periodictask_default_label(nil), :style => 'width: auto' %>
-  </td>
-  <td class="estimated_hours">
-    <%= text_field_tag "#{name}[estimated_hours]", format_hours(row['estimated_hours'].presence&.to_f), :size => 6, :placeholder => 'h:mm' %>
-  </td>
-  <td class="buttons">
+<% id = "periodictask_subtasks_#{index}" %>
+<% field_id = ->(field) { "#{id}_#{field}" } %>
+<% tracker = @project.trackers.find_by(id: row['tracker_id']) if row['tracker_id'].present? %>
+<fieldset class="periodictask-subtask periodictask-row">
+  <legend>
+    <%= l(:label_subtask) %> <span class="periodictask-subtask-number"></span>
     <%= link_to periodictask_sprite_icon('del', l(:button_delete), icon_only: true), '#',
                 :class => 'icon-only icon-del periodictask-remove-row', :title => l(:button_delete) %>
-  </td>
-</tr>
+  </legend>
+  <p>
+    <%= label_tag field_id.call(:tracker_id), l(:label_tracker) %>
+    <%= select_tag "#{name}[tracker_id]",
+                   options_for_select(@project.trackers.map { |t| [t.name, t.id, { 'data-done-ratio-enabled' => t.core_fields.include?('done_ratio') }] }, tracker&.id),
+                   :include_blank => periodictask_default_label(nil), :id => field_id.call(:tracker_id),
+                   :class => 'periodictask-subtask-tracker', :style => 'width: auto' %>
+    <span class="periodictask-subtask-private">
+      <%= label_tag field_id.call(:is_private), l(:field_is_private) %>
+      <%= check_box_tag "#{name}[is_private]", '1', row['is_private'], :id => field_id.call(:is_private) %>
+    </span>
+  </p>
+  <p>
+    <%= label_tag field_id.call(:subject) do %><span class="field-description" title="<%= l(:subject_variables) %>"><%= l(:label_subject) %></span> <span class="required">*</span><% end %>
+    <%= text_field_tag "#{name}[subject]", row['subject'], :id => field_id.call(:subject), :style => 'width: 99%' %>
+  </p>
+  <p>
+    <%= label_tag field_id.call(:description) do %><span class="field-description" title="<%= l(:subject_variables) %>"><%= l(:label_description) %></span><% end %>
+    <%= text_area_tag "#{name}[description]", row['description'], :rows => 4, :id => field_id.call(:description),
+                      :class => 'wiki-edit periodictask-subtask-description', :style => 'width: 99%' %>
+  </p>
+
+  <div class="attributes">
+  <div class="splitcontent">
+    <div class="splitcontentleft">
+      <p>
+        <%= label_tag field_id.call(:status_id), l(:field_status) %>
+        <%= select_tag "#{name}[status_id]", options_for_select(IssueStatus.sorted.map { |s| [s.name, s.id] }, row['status_id'].presence&.to_i),
+                       :include_blank => periodictask_default_label(nil), :id => field_id.call(:status_id) %>
+      </p>
+      <p>
+        <%= label_tag field_id.call(:priority_id), l(:label_priority) %>
+        <%= select_tag "#{name}[priority_id]", options_for_select(IssuePriority.active.map { |p| [p.name, p.id] }, row['priority_id'].presence&.to_i),
+                       :include_blank => periodictask_default_label(IssuePriority.default&.name), :id => field_id.call(:priority_id) %>
+      </p>
+      <p>
+        <%= label_tag field_id.call(:assigned_to_id), l(:field_assigned_to) %>
+        <%= select_tag "#{name}[assigned_to_id]",
+                       principals_options_for_select(@assignables, @assignables.find { |a| a.id == row['assigned_to_id'].presence&.to_i }),
+                       :include_blank => periodictask_default_label(nil), :id => field_id.call(:assigned_to_id) %>
+      </p>
+      <p>
+        <%= label_tag field_id.call(:issue_category_id), l(:field_category) %>
+        <%= select_tag "#{name}[issue_category_id]", options_for_select(@categories.pluck(:name, :id), row['issue_category_id'].presence&.to_i),
+                       :include_blank => true, :id => field_id.call(:issue_category_id) %>
+      </p>
+    </div>
+
+    <div class="splitcontentright">
+      <p>
+        <% version = Version.find_by(id: row['fixed_version_id']) if row['fixed_version_id'].present? %>
+        <%= label_tag field_id.call(:fixed_version_id), l(:field_fixed_version) %>
+        <%= select_tag "#{name}[fixed_version_id]", version_options_for_select((@versions + [version]).compact.uniq, version),
+                       :include_blank => true, :id => field_id.call(:fixed_version_id) %>
+      </p>
+      <p>
+        <%= label_tag field_id.call(:set_start_date) do %><span class="field-description" title="<%= l(:label_set_start_date_info) %>"><%= l(:label_set_start_date) %></span><% end %>
+        <%= check_box_tag "#{name}[set_start_date]", '1', row['set_start_date'], :id => field_id.call(:set_start_date) %>
+      </p>
+      <p>
+        <%= label_tag field_id.call(:due_date_number) do %><span class="field-description" title="<%= l(:label_due_date_info) %>"><%= l(:label_due_date) %></span><% end %>
+        <%= text_field_tag "#{name}[due_date_number]", row['due_date_number'], :size => 3, :id => field_id.call(:due_date_number) %>
+        <%= select_tag "#{name}[due_date_units]", options_for_select(Periodictask.interval_units_options, row['due_date_units']),
+                       :id => field_id.call(:due_date_units), :style => 'width: auto' %>
+      </p>
+      <p>
+        <%= label_tag field_id.call(:estimated_hours), l(:label_estimated_hours) %>
+        <%= text_field_tag "#{name}[estimated_hours]", format_hours(row['estimated_hours'].presence&.to_f), :size => 6,
+                           :placeholder => 'h:mm', :id => field_id.call(:estimated_hours) %> <%= l(:label_estimated_hours_after) %>
+      </p>
+      <% if Issue.use_field_for_done_ratio? %>
+      <p class="periodictask-subtask-done-ratio">
+        <%= label_tag field_id.call(:done_ratio), l(:field_done_ratio) %>
+        <%= select_tag "#{name}[done_ratio]", options_for_select((0..10).map { |r| ["#{r * 10} %", r * 10] }, row['done_ratio'].presence&.to_i),
+                       :include_blank => periodictask_default_label('0 %'), :id => field_id.call(:done_ratio), :style => 'width: auto' %>
+      </p>
+      <% end %>
+    </div>
+  </div>
+  </div>
+
+  <p class="periodictask-subtask-watchers">
+    <label><%= l(:label_watchers) %></label>
+    <span class="periodictask-subtask-watcher-list"><%= periodictask_subtask_watcher_checkboxes(index, row) %></span>
+  </p>
+  <% if checklist_plugin_installed? %>
+    <p>
+      <%= label_tag field_id.call(:checklists_template_id), l(:label_checklist_template) %>
+      <%= select_tag "#{name}[checklists_template_id]", template_options_for_select(@project, row['checklists_template_id']),
+                     :id => field_id.call(:checklists_template_id) %>
+    </p>
+  <% end %>
+  <% if Periodictask.tags_plugin_installed? %>
+    <p>
+      <%= label_tag field_id.call(:tag_list) do %><span class="field-description" title="<%= l(:label_tags_info) %>"><%= l(:label_tags) %></span><% end %>
+      <%= text_field_tag "#{name}[tag_list]", row['tag_list'], :id => field_id.call(:tag_list), :style => 'width: 99%', :autocomplete => 'off' %>
+    </p>
+  <% end %>
+  <p class="periodictask-subtask-attachments">
+    <label><span class="field-description" title="<%= l(:label_subtask_attachments_info) %>"><%= l(:label_attachment_plural) %></span></label>
+    <% files = (@periodictask.persisted? ? @periodictask : @copy_from)&.attachments.to_a %>
+    <% if files.any? %>
+      <% files.each do |attachment| %>
+        <label class="floating">
+          <%= check_box_tag "#{name}[attachment_ids][]", attachment.id, Array(row['attachment_ids']).include?(attachment.id), :id => nil %>
+          <%= attachment.filename %>
+        </label>
+      <% end %>
+    <% else %>
+      <em class="info"><%= l(:label_subtask_attachments_info) %></em>
+    <% end %>
+  </p>
+  <%= periodictask_subtask_custom_fields(index, row) %>
+</fieldset>

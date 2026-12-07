@@ -79,6 +79,8 @@ zh:
   label_periodictask_journal_delete: 已删除周期任务
   label_periodictask_journal_run: 已运行周期任务
   label_subtasks_info: "在每个创建的问题下创建的子问题。主题支持与问题主题相同的变量。"
+  label_subtask: "子任务"
+  label_subtask_attachments_info: "同时附加到此子任务的任务文件。现在上传的文件需在保存任务后才能选择。"
   label_relations_info: "从每个创建的问题到现有问题或上一次运行所创建问题建立的关联。"
   label_relation_previous_issue: "上一次创建的问题"
   error_subtask_subject_blank: "子问题主题不能为空"

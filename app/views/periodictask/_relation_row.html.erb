@@ -1,6 +1,6 @@
 <% name = "periodictask[relations][#{index}]" %>
 <% previous_issue = Periodictask.previous_issue_relation?(row) %>
-<tr class="periodictask-relation-row">
+<tr class="periodictask-relation-row periodictask-row">
   <td class="relation_type">
     <%= select_tag "#{name}[relation_type]",
                    options_for_select(periodictask_relation_type_options, row['relation_type']),

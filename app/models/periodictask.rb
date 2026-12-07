@@ -26,7 +26,17 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   attribute :month_weeks, :json, default: []
   attribute :rotation_ids, :json, default: []
 
-  SUBTASK_KEYS = %w[tracker_id subject description assigned_to_id estimated_hours].freeze
+  # A subtask stores the issue fields of the task's own template, except the
+  # parent, rotation and subtasks; plus is_private and attachment_ids (files
+  # of the task that are also attached to the subtask).
+  SUBTASK_SCALAR_KEYS = %w[tracker_id is_private subject description status_id priority_id assigned_to_id
+                           issue_category_id fixed_version_id set_start_date due_date_number due_date_units
+                           estimated_hours done_ratio checklists_template_id tag_list].freeze
+  SUBTASK_LIST_KEYS = %w[watcher_user_ids attachment_ids].freeze
+  SUBTASK_KEYS = (SUBTASK_SCALAR_KEYS + SUBTASK_LIST_KEYS + %w[custom_field_values]).freeze
+  SUBTASK_FORM_KEYS = [*SUBTASK_SCALAR_KEYS, { tag_list: [], watcher_user_ids: [], attachment_ids: [],
+                                               custom_field_values: {},
+                                               custom_fields: [:id, :value, { value: [] }] }].freeze
   RELATION_KEYS = %w[relation_type issue_id delay].freeze
   # Stored in a relation's issue_id instead of a number: the target is the
   # issue this task generated on its previous run.
@@ -54,11 +64,33 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   end
 
   def subtasks=(value)
-    rows = self.class.normalize_rows(value, SUBTASK_KEYS)
-    rows.each do |row|
-      row['estimated_hours'] = row['estimated_hours'].to_hours if row['estimated_hours'].is_a?(String)
+    rows = self.class.normalize_rows(value, SUBTASK_KEYS + %w[custom_fields])
+    super(rows.filter_map { |row| self.class.normalize_subtask(row).presence })
+  end
+
+  # Casts a subtask row from the form or the API and drops its blank values,
+  # so only what differs from the defaults is stored.
+  def self.normalize_subtask(row)
+    if (fields = row.delete('custom_fields'))
+      row['custom_field_values'] ||= Array(fields).to_h { |f| f.to_h.stringify_keys.values_at('id', 'value') }
     end
-    super(rows.reject { |row| row.values.all?(&:blank?) })
+    row['estimated_hours'] = row['estimated_hours'].to_hours if row['estimated_hours'].is_a?(String)
+    %w[is_private set_start_date].each { |key| row[key] = true if ActiveModel::Type::Boolean.new.cast(row.delete(key)) }
+    row.delete('due_date_units') if row['due_date_number'].blank?
+    row['tag_list'] = normalize_tag_names(row['tag_list']).join(', ') if row.key?('tag_list')
+    SUBTASK_LIST_KEYS.each { |key| row[key] = normalize_user_ids(row[key]) if row.key?(key) }
+    row['custom_field_values'] = normalize_custom_field_values(row['custom_field_values'])
+    row.reject { |_, v| v.blank? }
+  end
+
+  def self.normalize_custom_field_values(value)
+    value = value.to_unsafe_h if value.respond_to?(:to_unsafe_h)
+    return {} unless value.respond_to?(:to_h)
+
+    value.to_h.each_with_object({}) do |(id, v), values|
+      v = v.is_a?(Array) ? v.map { |x| x.to_s.strip }.reject(&:blank?) : v.to_s.strip
+      values[id.to_s] = v if v.present?
+    end
   end
 
   # Related issue templates: array of hashes with RELATION_KEYS, each becoming
@@ -286,6 +318,7 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   validates :max_occurrences, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :if_previous_open, inclusion: { in: ->(_task) { IF_PREVIOUS_OPEN_MODES } }
   validate :validate_subtasks_and_relations
+  after_save :remap_subtask_attachments, if: -> { @attachment_copies }
   validate :validate_recurrence
   validate :validate_end_condition
   before_validation :clear_irrelevant_recurrence_options
@@ -419,8 +452,10 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
 
   # Attaches copies of +source+'s files to this (unsaved) task; they are
   # persisted together with it, like Redmine's issue copy does.
+  # The files picked for subtasks are switched to the copies once saved.
   def copy_attachments_from(source)
-    self.attachments = source.attachments.map { |attachment| attachment.copy(container: self) }
+    @attachment_copies = source.attachments.to_h { |attachment| [attachment.id, attachment.copy(container: self)] }
+    self.attachments = @attachment_copies.values
     self
   end
 
@@ -428,10 +463,10 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   # its own (same author/description; the file on disk is shared and
   # reference-counted by Redmine, as with an issue copy). Returns the error
   # messages of the files that could not be copied; the issue itself is kept.
-  def copy_attachments_to(issue)
+  def copy_attachments_to(issue, files = attachments)
     return [] unless issue.persisted?
 
-    attachments.each_with_object([]) do |attachment, errors|
+    files.each_with_object([]) do |attachment, errors|
       error = copy_attachment_error(attachment, issue)
       errors << l(:error_attachment_copy_failed, filename: attachment.filename, error: error) if error
     end
@@ -440,7 +475,7 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   # Builds the issue template from an existing issue, leaving the schedule
   # untouched. The status is not taken over: an existing issue is often
   # closed, while the generated ones should start in the tracker's default.
-  def copy_from_issue(issue)
+  def copy_from_issue(issue, nested: true)
     self.subject = issue.subject
     self.description = issue.description
     self.tracker_id = issue.tracker_id
@@ -455,6 +490,8 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
     self.watcher_user_ids = issue.watcher_user_ids
     self.tag_list = issue.tag_list if self.class.tags_plugin_installed?
     self.checklists_template_id = self.class.checklist_template_matching(issue)&.id
+    return self unless nested
+
     self.subtasks = self.class.subtasks_from_issue(issue)
     self.relations = self.class.relations_from_issue(issue)
     self
@@ -465,8 +502,8 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   # other projects are left out.
   def self.subtasks_from_issue(issue)
     issue.children.visible.where(is_private: false, project_id: issue.project_id).reorder(:id).map do |child|
-      { 'tracker_id' => child.tracker_id, 'subject' => child.subject, 'description' => child.description,
-        'assigned_to_id' => child.assigned_to_id, 'estimated_hours' => child.estimated_hours }
+      task = new(project: child.project).copy_from_issue(child, nested: false)
+      task.attributes.slice(*SUBTASK_KEYS)
     end
   end
 
@@ -565,21 +602,33 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   def create_subtasks(issue, now = Time.current)
     return [] unless issue.persisted?
 
-    subtasks.each_with_object([]) do |template, errors|
-      child = Issue.new(project_id: issue.project_id,
-                        tracker_id: template['tracker_id'].presence || issue.tracker_id,
-                        author_id: issue.author_id,
-                        assigned_to_id: template['assigned_to_id'].presence || issue.assigned_to_id,
-                        subject: parse_macro(template['subject'].to_s.dup, now, issue),
-                        description: parse_macro(template['description'].to_s.dup, now, issue).presence,
-                        estimated_hours: template['estimated_hours'].presence)
+    subtasks.each_with_object([]) do |row, errors|
+      template = subtask_template(row, issue)
+      child = template.generate_issue(now)
+      child.tracker_id = template.tracker_id
+      child.subject = parse_macro(row['subject'].to_s.dup, now, issue)
+      child.description = parse_macro(row['description'].to_s.dup, now, issue).presence
+      child.is_private = true if row['is_private']
       child.parent_issue_id = issue.id
       if child.save
+        template.fill_watchers(child)
         record_generated_issue(child)
+        errors.concat(copy_attachments_to(child, attachments.where(id: row['attachment_ids'])))
       else
-        errors << "#{l(:label_subtask_plural)} \"#{template['subject']}\": #{child.errors.full_messages.join(', ')}"
+        errors << "#{l(:label_subtask_plural)} \"#{row['subject']}\": #{child.errors.full_messages.join(', ')}"
       end
     end
+  end
+
+  # An unsaved task holding the issue fields of the subtask +row+, so that the
+  # child of +parent+ is generated like the task's own issue. Tracker and
+  # assignee default to the parent's.
+  def subtask_template(row, parent)
+    task = self.class.new(project: project, author_id: parent.author_id)
+    task.attributes = row.except('is_private', 'subject', 'description', 'attachment_ids')
+    task.tracker_id ||= parent.tracker_id
+    task.assigned_to_id ||= parent.assigned_to_id
+    task
   end
 
   # Creates an IssueRelation from +issue+ to each configured issue. A relation
@@ -995,6 +1044,17 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
     self.monthly_mode = nil unless interval_units == 'month'
     self.month_weeks = [] unless monthly_weekday_mode?
     self.weekdays = [] unless interval_units == 'week' || monthly_weekday_mode?
+  end
+
+  def remap_subtask_attachments
+    copies = @attachment_copies
+    @attachment_copies = nil
+    rows = subtasks.map do |row|
+      next row unless row['attachment_ids']
+
+      row.merge('attachment_ids' => row['attachment_ids'].filter_map { |id| copies[id]&.id })
+    end
+    update_column(:subtasks, rows) unless rows == subtasks
   end
 
   def validate_subtasks_and_relations
