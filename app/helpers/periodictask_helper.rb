@@ -596,7 +596,11 @@ module PeriodictaskHelper
     issue = Issue.new(project: @project)
     IssueCustomField.where(id: values.keys).sorted.map do |field|
       value = values[field.id.to_s]
-      shown = value.present? && show_value(CustomFieldValue.new(custom_field: field, customized: issue, value: value))
+      # Not show_value: it hides values of issues the user cannot see, and this
+      # placeholder issue has no author or assignee.
+      shown = value.present? &&
+              field.format.formatted_custom_value(self, CustomFieldValue.new(custom_field: field, customized: issue,
+                                                                             value: value), true)
       [field.name, shown]
     end
   end
