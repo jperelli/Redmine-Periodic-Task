@@ -593,8 +593,11 @@ module PeriodictaskHelper
 
   def periodictask_subtask_custom_field_attributes(row)
     values = row['custom_field_values'] || {}
+    issue = Issue.new(project: @project)
     IssueCustomField.where(id: values.keys).sorted.map do |field|
-      [field.name, Array(values[field.id.to_s]).join(', ')]
+      value = values[field.id.to_s]
+      shown = value.present? && show_value(CustomFieldValue.new(custom_field: field, customized: issue, value: value))
+      [field.name, shown]
     end
   end
 
