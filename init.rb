@@ -38,7 +38,7 @@ Redmine::Plugin.register :periodictask do
   author 'Julian Perelli'
   description 'Recurring issues: creates issues from per-project templates on a schedule ' \
               '(daily, business days, weekly, monthly, yearly)'
-  version '7.2.2'
+  version '7.3.0'
   url 'https://github.com/jperelli/Redmine-Periodic-Task/'
   author_url 'https://jperelli.com.ar/'
 
