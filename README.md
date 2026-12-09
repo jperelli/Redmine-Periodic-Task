@@ -234,7 +234,7 @@ The *Run checker now* button on the same page runs the checker at once. Handy to
 
 ### Creating a periodic task from an existing issue
 
-On an issue page, users with the *Periodic tasks* permission see *Periodic Tasks → Create periodic task from this issue* in the sidebar (when the module is enabled on the project). It opens the new task form prefilled from the issue: subject, description, tracker, priority, category, target version, assignee, parent, estimated hours, % done, custom fields, watchers, and tags or checklist template when those plugins are installed. The status stays at the tracker's default, because the source issue is often closed. The recurrence keeps its defaults. If the issue has a due date in the future, it becomes the first run. Nothing is stored until you submit the form.
+On an issue page, users with the *Periodic tasks* permission see *Periodic Tasks → Create periodic task from this issue* in the sidebar (when the module is enabled on the project). It opens the new task form prefilled from the issue: subject, description, tracker, priority, category, target version, assignee, parent, estimated hours, % done, custom fields, watchers, its subtasks (each public child issue in the same project, with the same fields as the issue itself except status, files and its own children), its relations to other issues (except *copied to/from*), and tags or checklist template when those plugins are installed. The status stays at the tracker's default, because the source issue is often closed. The recurrence keeps its defaults. If the issue has a due date in the future, it becomes the first run. Nothing is stored until you submit the form.
 
 ![Create periodic task from this issue link in the issue sidebar](doc/screenshots/new_from_issue_link.png)
 
@@ -365,7 +365,7 @@ For localized month names, add `LOCALE="de"` to the cron job. Available: `bg`, `
 
 ### Subtasks and relations
 
-A task can create child issues under each generated issue. Their subjects accept the same variables. It can also create relations from the generated issue to other issues, with any relation type Redmine supports (`relates`, `follows`, `precedes`, `blocks`, `duplicates`, `copied_to`, ...) and a delay for `precedes`/`follows`. The target of a relation is either a fixed issue number or *Previous generated issue*, the issue the same task created on its previous run. That way each weekly report can `follow` or `relate to` the one before, and users can walk the chain from Redmine's issue page. On the first run there is no previous issue and the relation is skipped without error. If the previous issue was deleted, the one created before it is used.
+A task can create child issues under each generated issue. Each subtask is an indented form with the issue fields of the task's own template, in the same order: tracker, private, subject, description, status, priority, assignee, category, target version, start date, due date, estimated time, % done, watchers, checklist template, tags, files and the custom fields of its tracker. Fields left empty take Redmine's defaults; the tracker and assignee default to the generated issue's. Files are picked among the task's own files, so files uploaded in the form can be picked once the task is saved. Subtasks have no subtasks of their own. Their subjects and descriptions accept the same variables. It can also create relations from the generated issue to other issues, with any relation type Redmine supports (`relates`, `follows`, `precedes`, `blocks`, `duplicates`, `copied_to`, ...) and a delay for `precedes`/`follows`. The target of a relation is either a fixed issue number or *Previous generated issue*, the issue the same task created on its previous run. That way each weekly report can `follow` or `relate to` the one before, and users can walk the chain from Redmine's issue page. On the first run there is no previous issue and the relation is skipped without error. If the previous issue was deleted, the one created before it is used.
 
 ## REST API
 
@@ -405,7 +405,7 @@ Attributes accepted on create/update, under a `periodictask` key (the same the f
 | `custom_fields` or `custom_field_values` | `[{"id": 1, "value": "MySQL"}]` like the core issues API, or a `{"1": "MySQL"}` hash |
 | `watcher_user_ids` | Array of user ids |
 | `rotation_ids` | Array of user ids, the assignee rotation in turn order; the user up next stays up next when still listed |
-| `subtasks` | Array of `{tracker_id, subject, assigned_to_id, estimated_hours}` |
+| `subtasks` | Array of `{tracker_id, is_private, subject, description, status_id, priority_id, assigned_to_id, issue_category_id, fixed_version_id, set_start_date, due_date_number, due_date_units, estimated_hours, done_ratio, checklists_template_id, tag_list, watcher_user_ids, attachment_ids, custom_field_values}`. Only the fields set are stored and rendered; `custom_field_values` is `{id => value}` (`custom_fields: [{id, value}]` is accepted too) and is rendered as `custom_fields: [{id, name, value}]` |
 | `relations` | Array of `{relation_type, issue_id, delay}`; `issue_id` is a number or `previous_issue` (the issue generated by the previous run) |
 | `tag_list` | Tags for the generated issue (string or array), with a tagging plugin |
 | `checklists_template_id` | With the checklists plugin |

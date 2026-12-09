@@ -77,6 +77,8 @@ ja:
   label_periodictask_journal_delete: 定期タスクを削除しました
   label_periodictask_journal_run: 定期タスクを実行しました
   label_subtasks_info: "生成される各チケットの下に作成される子チケット。題名にはチケットの題名と同じ変数を使用できます。"
+  label_subtask: "子チケット"
+  label_subtask_attachments_info: "この子チケットにも添付するタスクのファイル。今アップロードしたファイルは、タスクを保存した後に選択できます。"
   label_relations_info: "生成される各チケットから既存のチケット、または前回の実行で生成されたチケットへ作成される関連。"
   label_relation_previous_issue: "前回生成されたチケット"
   error_subtask_subject_blank: "子チケットの題名を入力してください"

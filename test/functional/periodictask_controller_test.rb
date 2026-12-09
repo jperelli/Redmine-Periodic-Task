@@ -535,12 +535,28 @@ class PeriodictaskControllerTest < ActionController::TestCase
   end
 
   def test_edit_renders_subtask_and_relation_rows
-    task = create_test_periodictask(subtasks: [{ 'subject' => 'Child', 'tracker_id' => '2' }],
+    task = create_test_periodictask(subtasks: [{ 'subject' => 'Child', 'tracker_id' => '2', 'done_ratio' => 25 }],
                                     relations: [{ 'relation_type' => 'blocks', 'issue_id' => '1' }])
     get :edit, params: { project_id: 'ecookbook', id: task.id }
     assert_response :success
     assert_select 'input[name=?][value=?]', 'periodictask[subtasks][0][subject]', 'Child'
     assert_select 'select[name=?] option[selected][value="2"]', 'periodictask[subtasks][0][tracker_id]'
+    assert_select 'fieldset.periodictask-subtask', 1 do
+      %w[status_id priority_id assigned_to_id issue_category_id fixed_version_id due_date_units
+         done_ratio].each do |key|
+        assert_select 'select[name=?]', "periodictask[subtasks][0][#{key}]"
+      end
+      %w[is_private set_start_date].each do |key|
+        assert_select 'input[type=checkbox][name=?]', "periodictask[subtasks][0][#{key}]"
+      end
+      assert_select 'select[name=?] option[selected][value="25"]', 'periodictask[subtasks][0][done_ratio]'
+      assert_select 'textarea[name=?]', 'periodictask[subtasks][0][description]'
+      assert_select 'input[name=?]', 'periodictask[subtasks][0][watcher_user_ids][]'
+      assert_select 'p.periodictask-subtask-custom-field[data-tracker-ids] [name=?]',
+                    'periodictask[subtasks][0][custom_field_values][2]'
+      assert_select '[id=?]', 'periodictask_subtasks_0_custom_field_values_2'
+      assert_select '.periodictask-rows', 0
+    end
     assert_select 'select[name=?] option[selected][value=blocks]', 'periodictask[relations][0][relation_type]'
     assert_select 'input[name=?][value="1"]', 'periodictask[relations][0][issue_id]'
   end
@@ -550,8 +566,21 @@ class PeriodictaskControllerTest < ActionController::TestCase
                                     relations: [{ 'relation_type' => 'blocks', 'issue_id' => '1' }])
     get :show, params: { project_id: 'ecookbook', id: task.id }
     assert_response :success
-    assert_select '.periodictask-subtasks td', text: 'Child'
+    assert_select '.periodictask-subtasks .periodictask-subtask', text: /Child/
     assert_select '.periodictask-relations li', text: /#{I18n.t(:label_blocks)}.*#1/m
+  end
+
+  def test_show_formats_subtask_custom_field_values
+    flag = IssueCustomField.create!(name: 'Billable', field_format: 'bool', is_for_all: true, trackers: Tracker.all)
+    list = IssueCustomField.create!(name: 'Areas', field_format: 'list', possible_values: %w[Ops Dev], multiple: true,
+                                    is_for_all: true, trackers: Tracker.all)
+    task = create_test_periodictask(subtasks: [{ 'subject' => 'Child',
+                                                 'custom_field_values' => { flag.id.to_s => '0',
+                                                                            list.id.to_s => %w[Ops Dev] } }])
+    get :show, params: { project_id: 'ecookbook', id: task.id }
+    assert_response :success
+    assert_select '.periodictask-subtask', text: /Billable.*#{I18n.t(:general_text_No)}/m
+    assert_select '.periodictask-subtask', text: /Areas.*Dev, Ops/m
   end
 
   def test_relation_to_previous_issue_round_trips_through_the_form
@@ -1230,11 +1259,13 @@ class PeriodictaskControllerTest < ActionController::TestCase
         copy_from: source.id,
         copy_attachments: '1',
         periodictask: { subject: 'Copied', tracker_id: 1, assigned_to_id: 2,
-                        interval_number: 1, interval_units: 'month', next_run_date: 1.month.from_now.to_s }
+                        interval_number: 1, interval_units: 'month', next_run_date: 1.month.from_now.to_s,
+                        subtasks: { '0' => { subject: 'Child', attachment_ids: [source.attachments.first.id.to_s] } } }
       }
     end
     copy = Periodictask.find_by(subject: 'Copied')
     attachment = copy.attachments.to_a.tap { |files| assert_equal 1, files.size }.first
+    assert_equal [attachment.id], copy.subtasks.first['attachment_ids']
     assert_equal 'source.rb', attachment.filename
     assert_equal 'Form to fill in', attachment.description
     assert_equal 2, attachment.author_id

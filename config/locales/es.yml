@@ -84,6 +84,8 @@ es:
   label_periodictask_plugin_name: Complemento Periodic Task
   label_periodictask_credit_by: por
   label_subtasks_info: "Incidencias hijas creadas bajo cada incidencia generada. Los asuntos aceptan las mismas variables que el asunto de la incidencia."
+  label_subtask: "Subtarea"
+  label_subtask_attachments_info: "Archivos de la tarea que también se adjuntan a esta subtarea. Los archivos que subas ahora se pueden elegir una vez guardada la tarea."
   label_relations_info: "Relaciones creadas desde cada incidencia generada hacia incidencias existentes o hacia la incidencia generada en la ejecución anterior."
   label_relation_previous_issue: "Incidencia generada anterior"
   error_subtask_subject_blank: "El asunto de la subtarea no puede estar en blanco"

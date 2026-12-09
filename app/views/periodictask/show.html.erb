@@ -162,26 +162,20 @@
     <hr />
     <div class="periodictask-subtasks">
       <p><strong><%= l(:label_subtask_plural) %> (<%= @periodictask.subtasks.size %>)</strong></p>
-      <table class="list issues">
-        <thead>
-          <tr>
-            <th><%= l(:label_tracker) %></th>
-            <th><%= l(:label_subject) %></th>
-            <th><%= l(:field_assigned_to) %></th>
-            <th><%= l(:label_estimated_hours) %></th>
-          </tr>
-        </thead>
-        <tbody>
-          <% @periodictask.subtasks.each do |row| %>
-            <tr class="<%= cycle('odd', 'even') %>">
-              <td><%= row['tracker_id'].present? ? Tracker.find_by(id: row['tracker_id'])&.name : periodictask_default_label(@periodictask.tracker&.name) %></td>
-              <td><%= row['subject'] %></td>
-              <td><% assignee = row['assigned_to_id'].present? && Principal.find_by(id: row['assigned_to_id']) %><%= assignee ? link_to_principal(assignee) : '-' %></td>
-              <td><%= row['estimated_hours'].present? ? "#{format_hours(row['estimated_hours'].to_f)} #{l(:label_estimated_hours_after)}" : '-' %></td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
+      <% @periodictask.subtasks.each do |row| %>
+        <div class="periodictask-subtask">
+          <p>
+            <strong><%= row['tracker_id'].present? ? Tracker.find_by(id: row['tracker_id'])&.name : periodictask_default_label(@periodictask.tracker&.name) %>:</strong>
+            <%= row['subject'] %>
+          </p>
+          <div class="attributes">
+            <% periodictask_subtask_attributes(row).select { |_, value| value.present? }.each do |label, value| %>
+              <div class="attribute"><div class="label"><%= label %>:</div><div class="value"><%= value %></div></div>
+            <% end %>
+          </div>
+          <% if row['description'].present? %><div class="wiki"><%= textilizable row['description'] %></div><% end %>
+        </div>
+      <% end %>
     </div>
   <% end %>
 

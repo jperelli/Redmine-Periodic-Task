@@ -77,6 +77,8 @@ hr:
   label_periodictask_journal_delete: Periodički zadatak obrisan
   label_periodictask_journal_run: Periodički zadatak pokrenut
   label_subtasks_info: "Podzadaci stvoreni pod svakim generiranim zadatkom. Naslovi prihvaćaju iste varijable kao i naslov zadatka."
+  label_subtask: "Podzadatak"
+  label_subtask_attachments_info: "Datoteke zadatka koje se prilažu i ovom podzadatku. Datoteke koje sada učitate možete odabrati nakon spremanja zadatka."
   label_relations_info: "Veze stvorene od svakog generiranog zadatka prema postojećim zadacima ili prema zadatku generiranom u prethodnom pokretanju."
   label_relation_previous_issue: "Prethodno generirani zadatak"
   error_subtask_subject_blank: "Naslov podzadatka ne može biti prazan"

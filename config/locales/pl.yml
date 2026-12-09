@@ -77,6 +77,8 @@ pl:
   label_periodictask_journal_delete: Usunięto zadanie cykliczne
   label_periodictask_journal_run: Uruchomiono zadanie cykliczne
   label_subtasks_info: "Podzagadnienia tworzone pod każdym wygenerowanym zagadnieniem. Tematy akceptują te same zmienne co temat zagadnienia."
+  label_subtask: "Podzadanie"
+  label_subtask_attachments_info: "Pliki zadania dołączane także do tego podzadania. Pliki przesłane teraz można wybrać po zapisaniu zadania."
   label_relations_info: "Powiązania tworzone od każdego wygenerowanego zagadnienia do istniejących zagadnień lub do zagadnienia wygenerowanego w poprzednim uruchomieniu."
   label_relation_previous_issue: "Poprzednio wygenerowane zagadnienie"
   error_subtask_subject_blank: "Temat podzagadnienia nie może być pusty"

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- Subtasks have every issue field of the task template: private, description (with the same variables as the subject), status, priority, category, target version, start and due date, % done, watchers, checklist template, tags, files of the task and custom fields. Each one is edited as an indented issue form instead of a table row ([#194](https://github.com/jperelli/Redmine-Periodic-Task/issues/194)) (@jperelli)
+- *Create periodic task from this issue* also copies the public child issues of the issue in the same project as subtasks, with their fields and custom fields, and its relations to other issues, except *copied to/from* ([#194](https://github.com/jperelli/Redmine-Periodic-Task/issues/194)) (@jperelli)
+
 ## v7.2.2 - 2026-10-07
 
 ### Features

@@ -84,6 +84,8 @@ zh-TW:
   label_periodictask_plugin_name: 週期任務外掛
   label_periodictask_credit_by: 作者：
   label_subtasks_info: "在每個建立的議題下建立的子議題。主旨支援與議題主旨相同的變數。"
+  label_subtask: "子任務"
+  label_subtask_attachments_info: "同時附加到此子任務的任務檔案。現在上傳的檔案需在儲存任務後才能選擇。"
   label_relations_info: "從每個建立的議題到現有議題或上一次執行所建立議題的關聯。"
   label_relation_previous_issue: "上一次建立的議題"
   error_subtask_subject_blank: "子議題主旨不能為空"

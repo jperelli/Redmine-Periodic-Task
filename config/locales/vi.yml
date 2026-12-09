@@ -104,6 +104,8 @@ vi:
   label_periodictask_plugin_name: Plugin Việc định kỳ
   label_periodictask_credit_by: bởi
   label_subtasks_info: "Các vấn đề con được tạo dưới mỗi vấn đề sinh ra. Chủ đề của chúng dùng được các biến giống như chủ đề của vấn đề."
+  label_subtask: "Công việc con"
+  label_subtask_attachments_info: "Các tệp của tác vụ cũng được đính kèm vào công việc con này. Tệp tải lên bây giờ có thể chọn sau khi lưu tác vụ."
   label_relations_info: "Các liên kết được tạo từ mỗi vấn đề sinh ra tới những vấn đề đã có hoặc tới vấn đề sinh ra ở lần chạy trước."
   label_relation_previous_issue: "Vấn đề đã sinh ra trước đó"
   error_subtask_subject_blank: "Chủ đề của vấn đề con không được để trống"

@@ -77,6 +77,8 @@ pt-BR:
   label_periodictask_journal_delete: Tarefa periódica excluída
   label_periodictask_journal_run: Tarefa periódica executada
   label_subtasks_info: "Subtarefas criadas sob cada tarefa gerada. Os títulos aceitam as mesmas variáveis que o título da tarefa."
+  label_subtask: "Subtarefa"
+  label_subtask_attachments_info: "Arquivos da tarefa que também são anexados a esta subtarefa. Os arquivos enviados agora podem ser escolhidos depois de salvar a tarefa."
   label_relations_info: "Relações criadas de cada tarefa gerada para tarefas existentes ou para a tarefa gerada na execução anterior."
   label_relation_previous_issue: "Tarefa gerada anteriormente"
   error_subtask_subject_blank: "O título da subtarefa não pode ficar em branco"

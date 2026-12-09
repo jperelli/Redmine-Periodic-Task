@@ -56,3 +56,22 @@ table.list.periodictask-imports tr.periodictask-import-inactive td.subject,
 table.list.periodictask-imports tr.periodictask-import-inactive td.interval { color: #888; }
 table.list.periodictask-imports span.periodictask-import-status { font-size: 0.92em; }
 table.list.periodictask-imports div.periodictask-import-error { margin: 4px 0 0; padding: 4px 6px; }
+
+/* Subtasks: an indented issue form per subtask, numbered in order */
+.periodictask-subtask-list { counter-reset: periodictask-subtask; }
+fieldset.periodictask-subtask {
+  counter-increment: periodictask-subtask;
+  margin: 6px 0 12px 180px;
+  padding: 4px 10px 6px 0;
+  border: 0;
+  border-inline-start: 3px solid #c8d9ec;
+  background: #f8fbfe;
+}
+fieldset.periodictask-subtask legend { font-weight: bold; padding: 0 6px; margin-inline-start: 6px; }
+fieldset.periodictask-subtask .periodictask-subtask-number::before { content: "#" counter(periodictask-subtask); }
+fieldset.periodictask-subtask .periodictask-subtask-private { margin-inline-start: 2em; white-space: nowrap; }
+fieldset.periodictask-subtask .periodictask-subtask-private label { float: none; margin: 0; width: auto; }
+fieldset.periodictask-subtask .periodictask-subtask-watcher-list { display: inline-block; max-height: 8em; overflow-y: auto; }
+div.periodictask-subtask { margin: 4px 0 10px 1.5em; padding-inline-start: 8px; border-inline-start: 3px solid #c8d9ec; }
+div.periodictask-subtask .attribute { display: flex; gap: 6px; }
+div.periodictask-subtask .attribute .label { min-width: 12em; font-weight: bold; }
