@@ -430,6 +430,15 @@ class PeriodictaskControllerTest < ActionController::TestCase
     assert_equal 1, task.created_issues.count
   end
 
+  def test_run_now_sets_start_date_in_user_time_zone
+    User.find(2).pref.update!(time_zone: 'Atlantic Time (Canada)')
+    task = create_test_periodictask(set_start_date: true, next_run_date: 1.month.from_now)
+    travel_to(Time.utc(2026, 12, 30, 1, 0, 0)) do # 2026-12-29 21:00 AST
+      post :run_now, params: { project_id: 'ecookbook', id: task.id }
+    end
+    assert_equal Date.new(2026, 12, 29), task.last_generated_issue.start_date
+  end
+
   def test_run_now_redirects_back_to_referer
     task = create_test_periodictask
     @request.env['HTTP_REFERER'] = "/projects/ecookbook/periodictask/#{task.id}"
