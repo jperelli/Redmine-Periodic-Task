@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- Generated issues (and their subtasks) compute `start_date`, `due_date` and date macros in the user's configured Redmine time zone (falling back to the server local time zone) instead of UTC, fixing dates being off by a day in time zones behind or ahead of UTC ([#196](https://github.com/jperelli/Redmine-Periodic-Task/issues/196)) (@jperelli)
+
 ## v7.3.0 - 2026-12-09
 
 ### Features

@@ -541,9 +541,11 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   def generate_issue(now = Time.current)
     return unless project.try(:active?)
 
+    local_now = User.current.convert_time_to_user_timezone(now)
+
     # Copy subject and description and replace variables
-    subj = parse_macro(subject.try(:dup), now)
-    desc = parse_macro(description.try(:dup), now)
+    subj = parse_macro(subject.try(:dup), local_now)
+    desc = parse_macro(description.try(:dup), local_now)
 
     issue = Issue.new(project_id: project_id,
                       tracker_id: effective_tracker.try(:id),
@@ -554,11 +556,11 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
     issue.priority_id = priority_id if priority_id.present?
     issue.status_id = status_id if status_id.present?
     issue.done_ratio = done_ratio if done_ratio.present? && done_ratio_enabled?
-    issue.start_date ||= now.to_date if set_start_date?
+    issue.start_date ||= local_now.to_date if set_start_date?
     if due_date_number
       units = (due_date_units || 'day').downcase
       # Count the offset from the issue's start date when it was set, otherwise from now.
-      base = set_start_date? && issue.start_date ? issue.start_date.to_time : now
+      base = set_start_date? && issue.start_date ? issue.start_date.to_time : local_now
       issue.due_date = if units == 'business_day'
                          self.class.working_days.add_working_days(base.to_date, due_date_number.to_i)
                        else
@@ -606,12 +608,13 @@ class Periodictask < (defined?(ApplicationRecord) ? ApplicationRecord : ActiveRe
   def create_subtasks(issue, now = Time.current)
     return [] unless issue.persisted?
 
+    local_now = User.current.convert_time_to_user_timezone(now)
     subtasks.each_with_object([]) do |row, errors|
       template = subtask_template(row, issue)
       child = template.generate_issue(now)
       child.tracker_id = template.tracker_id
-      child.subject = parse_macro(row['subject'].to_s.dup, now, issue)
-      child.description = parse_macro(row['description'].to_s.dup, now, issue).presence
+      child.subject = parse_macro(row['subject'].to_s.dup, local_now, issue)
+      child.description = parse_macro(row['description'].to_s.dup, local_now, issue).presence
       child.is_private = true if row['is_private']
       child.parent_issue_id = issue.id
       if child.save

@@ -348,6 +348,103 @@ class PeriodictasksTest < ActiveSupport::TestCase
     assert_equal (now + 7.days).to_date, issue.due_date.to_date
   end
 
+  def test_generate_issue_uses_user_timezone_for_start_date_due_date_and_macros
+    user = User.find(2)
+    user.pref.update!(time_zone: 'Atlantic Time (Canada)') # UTC-4 in winter
+    now = Time.utc(2026, 12, 30, 1, 0, 0) # 2026-12-29 21:00 AST
+
+    previous_user = User.current
+    User.current = user
+    task = Periodictask.create!(
+      project: @project,
+      tracker_id: 1,
+      author_id: user.id,
+      subject: 'Report **YEAR**-**MONTH**-**DAY**',
+      interval_number: 1,
+      interval_units: 'day',
+      set_start_date: true,
+      due_date_number: 3,
+      due_date_units: 'day',
+      subtasks: [{ 'subject' => 'Sub **DAY**', 'set_start_date' => '1',
+                   'due_date_number' => '2', 'due_date_units' => 'day' }],
+      next_run_date: now
+    )
+    issue = task.generate_issue(now)
+    assert_equal Date.new(2026, 12, 29), issue.start_date
+    assert_equal Date.new(2027, 1, 1), issue.due_date
+    assert_equal 'Report 2026-12-29', issue.subject
+
+    issue.save!
+    assert_empty task.create_subtasks(issue, now)
+    child = issue.children.first
+    assert_equal Date.new(2026, 12, 29), child.start_date
+    assert_equal Date.new(2026, 12, 31), child.due_date
+    assert_equal 'Sub 29', child.subject
+
+    no_start = Periodictask.create!(
+      project: @project,
+      tracker_id: 1,
+      author_id: user.id,
+      subject: 'Due only',
+      interval_number: 1,
+      interval_units: 'day',
+      set_start_date: false,
+      due_date_number: 3,
+      due_date_units: 'day',
+      next_run_date: now
+    )
+    assert_equal Date.new(2027, 1, 1), no_start.generate_issue(now).due_date
+  ensure
+    User.current = previous_user
+  end
+
+  def test_checker_uses_task_author_timezone_for_start_date
+    author = User.find(2)
+    author.pref.update!(time_zone: 'Atlantic Time (Canada)')
+    now = Time.utc(2026, 12, 30, 1, 0, 0) # 2026-12-29 21:00 AST
+
+    task = Periodictask.create!(
+      project: @project,
+      tracker_id: 1,
+      author_id: author.id,
+      subject: 'Evening task',
+      interval_number: 1,
+      interval_units: 'day',
+      set_start_date: true,
+      next_run_date: now - 1.minute
+    )
+
+    previous_user = User.current
+    User.current = User.anonymous
+    travel_to(now) { ScheduledTasksChecker.checktasks! }
+    assert_equal Date.new(2026, 12, 29), task.last_generated_issue.start_date
+  ensure
+    User.current = previous_user
+  end
+
+  def test_generate_issue_falls_back_to_local_timezone_without_user_time_zone
+    previous_tz = ENV.fetch('TZ', nil)
+    previous_user = User.current
+    ENV['TZ'] = 'America/Halifax'
+    User.current = User.anonymous
+    now = Time.utc(2026, 12, 30, 1, 0, 0).in_time_zone('UTC') # 2026-12-29 21:00 AST
+
+    task = Periodictask.create!(
+      project: @project,
+      tracker_id: 1,
+      author_id: 1,
+      subject: 'Server tz task',
+      interval_number: 1,
+      interval_units: 'day',
+      set_start_date: true,
+      next_run_date: now
+    )
+    assert_equal Date.new(2026, 12, 29), task.generate_issue(now).start_date
+  ensure
+    ENV['TZ'] = previous_tz
+    User.current = previous_user
+  end
+
   def test_macro_substitution_in_subject
     now = Time.utc(2026, 3, 15, 10, 0, 0)
     task = Periodictask.create!(
