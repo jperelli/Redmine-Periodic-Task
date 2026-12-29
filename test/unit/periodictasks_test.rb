@@ -445,6 +445,37 @@ class PeriodictasksTest < ActiveSupport::TestCase
     User.current = previous_user
   end
 
+  def test_generate_issue_due_date_and_macros_do_not_shift_across_dst_spring_forward
+    user = User.find(2)
+    user.pref.update!(time_zone: 'Greenland') # springs forward 2026-03-28 23:00 -> 2026-03-29 00:00
+    now = ActiveSupport::TimeZone['Greenland'].local(2026, 3, 27, 23, 30, 0).utc
+
+    previous_user = User.current
+    User.current = user
+    task = Periodictask.create!(
+      project: @project,
+      tracker_id: 1,
+      author_id: user.id,
+      subject: 'Next day **DAY+1**',
+      interval_number: 1,
+      interval_units: 'day',
+      set_start_date: false,
+      due_date_number: 1,
+      due_date_units: 'day',
+      subtasks: [{ 'subject' => 'Sub **DAY+1**' }],
+      next_run_date: now
+    )
+    issue = task.generate_issue(now)
+    assert_equal Date.new(2026, 3, 28), issue.due_date
+    assert_equal 'Next day 28', issue.subject
+
+    issue.save!
+    assert_empty task.create_subtasks(issue, now)
+    assert_equal 'Sub 28', issue.children.first.subject
+  ensure
+    User.current = previous_user
+  end
+
   def test_macro_substitution_in_subject
     now = Time.utc(2026, 3, 15, 10, 0, 0)
     task = Periodictask.create!(
